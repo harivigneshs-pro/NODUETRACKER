@@ -2,7 +2,7 @@ const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 // REGISTER
-exports.register = async (req, res) => {
+exports.register=async(req, res) => {
   try {
     const { name, email, password, role, batch } = req.body;
     console.log("[Register] Request Body:", req.body);

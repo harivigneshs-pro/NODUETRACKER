@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import DashboardLayout from "../components/DashboardLayout";
 import axios from "axios";
-import { motion } from "framer-motion";
+import { motion as Motion } from "framer-motion";
 import { Users, BarChart3, Database, ShieldCheck, Loader2, Plus, X, UserPlus, Mail, Lock } from "lucide-react";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
@@ -69,7 +69,7 @@ const AdminDashboard = () => {
     <DashboardLayout role="admin">
       {showAddUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden"
@@ -118,7 +118,7 @@ const AdminDashboard = () => {
                     type="password"
                     required
                     className="w-full pl-10 p-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-medium"
-                    placeholder="••••••••"
+                    placeholder="Enter password"
                     value={newUser.password}
                     onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
                   />
@@ -160,7 +160,7 @@ const AdminDashboard = () => {
                 Create Account
               </button>
             </form>
-          </motion.div>
+          </Motion.div>
         </div>
       )}
 
@@ -179,14 +179,14 @@ const AdminDashboard = () => {
         {batchStats && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Object.entries(batchStats.taskStatsByBatch || {}).map(([batch, stats], index) => (
-              <motion.div
+              <Motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.1 }}
                 key={batch}
                 className="glass-card p-6 rounded-2xl bg-white/60 relative overflow-hidden border border-white/60 hover:border-indigo-200 transition-colors group"
               >
-                <div className="absolute top-0 right-0 p-4 opacity-5 text-indigo-600 transform scale-150 translate-x-4 -translate-y-4 group-hover:scale-175 transition-transform duration-700">
+                <div className="absolute top-0 right-0 p-4 opacity-5 text-indigo-600 transform scale-150 translate-x-4 -translate-y-4 group-hover:scale-[1.75] transition-transform duration-700">
                   <BarChart3 size={100} />
                 </div>
                 <div className="flex items-center gap-3 mb-6 relative z-10">
@@ -215,13 +215,13 @@ const AdminDashboard = () => {
                     <span className="text-rose-500 bg-rose-50 px-2 py-0.5 rounded-md">{stats.pending} Pending</span>
                   </div>
                 </div>
-              </motion.div>
+              </Motion.div>
             ))}
           </div>
         )}
 
         {/* User Table */}
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
@@ -281,7 +281,7 @@ const AdminDashboard = () => {
                           {user.batch}
                         </span>
                       ) : (
-                        <span className="text-slate-300">—</span>
+                        <span className="text-slate-300">N/A</span>
                       )}
                     </td>
                   </tr>
@@ -289,7 +289,7 @@ const AdminDashboard = () => {
               </tbody>
             </table>
           </div>
-        </motion.div>
+        </Motion.div>
       </div>
     </DashboardLayout>
   );

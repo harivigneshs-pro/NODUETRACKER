@@ -5,9 +5,9 @@ const StudentTask = require("../models/StudentTask");
 // ================= TEACHER CONTROLLERS==
 
 // Get all students
-exports.getStudents = async (req, res) => {
+exports.getStudents =async(req, res) => {
   try {
-    const students = await User.find({ role: "student" }).select("name email batch");
+    const students=await User.find({ role: "student" }).select("name email batch");
     res.json(students);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -15,12 +15,12 @@ exports.getStudents = async (req, res) => {
 };
 
 // Get task completion statistics for a specific student
-exports.getStudentTaskStats = async (req, res) => {
+exports.getStudentTaskStats=async (req, res) => {
   try {
-    const studentTasks = await StudentTask.find({ studentId: req.params.id })
+    const studentTasks=await StudentTask.find({ studentId: req.params.id })
       .populate("taskId");
 
-    const total = studentTasks.length;
+    const total =studentTasks.length;
     const completed = studentTasks.filter(t => t.completedByTeacher).length;
     const pending = studentTasks.filter(t => t.requestSent && !t.completedByTeacher).length;
     const notStarted = studentTasks.filter(t => !t.requestSent && !t.completedByTeacher).length;

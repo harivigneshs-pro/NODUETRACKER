@@ -6,10 +6,9 @@ import {
   User,
   Menu,
   X,
-  ChevronRight,
   GraduationCap
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 
 const DashboardLayout = ({ children, role }) => {
   const navigate = useNavigate();
@@ -20,128 +19,104 @@ const DashboardLayout = ({ children, role }) => {
     localStorage.removeItem("token");
     localStorage.removeItem("role");
     localStorage.removeItem("name");
+    localStorage.removeItem("id");
+    localStorage.removeItem("batch");
     navigate("/login");
   };
 
   const navItems = [
     { label: "Dashboard", path: `/${role}/dashboard`, icon: LayoutDashboard },
-    { label: "Profile", path: `/${role}/profile`, icon: User, disabled: true }, // Placeholder
+    { label: "Profile", path: `/${role}/profile`, icon: User, disabled: true },
   ];
 
   return (
-    <div className="min-h-screen flex bg-transparent">
-      {/* Mobile Menu Button */}
+    <div className="app-shell min-h-screen lg:flex">
       <button
         onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-        className="lg:hidden fixed top-4 right-4 z-50 p-2 bg-white/80 backdrop-blur-md rounded-full shadow-lg text-slate-700"
+        className="lg:hidden fixed top-4 left-4 z-50 h-11 w-11 grid place-items-center rounded-xl bg-white border border-slate-200 shadow-soft text-slate-800"
+        aria-label="Toggle navigation"
       >
-        {isSidebarOpen ? <X size={24} /> : <Menu size={24} />}
+        {isSidebarOpen ? <X size={22} /> : <Menu size={22} />}
       </button>
 
-      {/* Sidebar Overlay for Mobile */}
       <AnimatePresence>
         {isSidebarOpen && (
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setIsSidebarOpen(false)}
-            className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 lg:hidden"
+            className="fixed inset-0 z-40 bg-slate-950/12 backdrop-blur-[2px] lg:hidden"
           />
         )}
       </AnimatePresence>
 
-      {/* Sidebar */}
-      <motion.aside
-        className={`fixed lg:static inset-y-0 left-0 z-40 w-72 transform lg:transform-none transition-all duration-300 ease-in-out ${isSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-          }`}
+      <Motion.aside
+        initial={{ opacity: 0, x: -16 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.35, ease: "easeOut" }}
+        className={`fixed inset-y-0 left-0 z-40 w-[268px] shrink-0 border-r border-slate-200/70 bg-w/72 backdrop-blueur-xl transition-transform duration-300 lg:sticky lg:top-0 lg:translate-x-0 lg:bg-white/86 black ${
+          isSidebarOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
       >
-        <div className="h-full p-4">
-          <div className="h-full glass-panel rounded-3xl flex flex-col overflow-hidden relative">
-            {/* Decorative Gradient Blob */}
-            <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-br from-indigo-500/20 to-purple-500/20 blur-3xl pointer-events-none" />
-
-            {/* Logo Area */}
-            <div className="p-8 pb-0">
-              <div className="flex items-center gap-3 text-indigo-600 mb-8">
-                <div className="p-2 bg-indigo-100 rounded-xl">
-                  <GraduationCap size={28} />
-                </div>
-                <div>
-                  <h1 className="text-xl font-bold font-heading text-slate-800 tracking-tight leading-none">
-                    NoDue
-                  </h1>
-                  <span className="text-xs font-medium text-slate-500 tracking-widest uppercase">
-                    Tracker
-                  </span>
-                </div>
-              </div>
-
-              {/* User Info Card */}
-              <div className="p-4 bg-white/50 rounded-2xl border border-white/50 backdrop-blur-sm mb-6">
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                  Logged in as
-                </p>
-                <p className="text-slate-800 font-bold capitalize text-lg">
-                  {role}
-                </p>
-              </div>
+        <div className="flex h-full flex-col p-5">
+          <div className="mb-8 flex items-center gap-3">
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-600 text-white shadow-soft">
+              <GraduationCap size={26} />
             </div>
-
-            {/* Navigation */}
-            <nav className="flex-1 px-4 py-2 space-y-2 overflow-y-auto custom-scrollbar">
-              {navItems.map((item) => {
-                const isActive = location.pathname === item.path;
-                return (
-                  <button
-                    key={item.label}
-                    disabled={item.disabled}
-                    onClick={() => {
-                      if (!item.disabled) navigate(item.path);
-                      setIsSidebarOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between p-4 rounded-xl transition-all duration-200 group relative overflow-hidden ${isActive
-                        ? "bg-indigo-600 text-white shadow-lg shadow-indigo-500/30"
-                        : "text-slate-600 hover:bg-white/60 hover:text-indigo-600"
-                      } ${item.disabled ? "opacity-50 cursor-not-allowed" : ""}`}
-                  >
-                    <div className="flex items-center gap-3 relative z-10">
-                      <item.icon size={20} className={isActive ? "text-indigo-200" : "text-slate-400 group-hover:text-indigo-500"} />
-                      <span className="font-semibold">{item.label}</span>
-                    </div>
-                    {isActive && (
-                      <ChevronRight size={16} className="text-indigo-200" />
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Logout */}
-            <div className="p-4 mt-auto">
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center justify-center gap-2 p-4 rounded-xl text-red-500 hover:bg-red-50 hover:text-red-600 transition-colors font-semibold border border-transparent hover:border-red-100"
-              >
-                <LogOut size={20} />
-                <span>Sign Out</span>
-              </button>
+            <div>
+              <h1 className="text-2xl font-black leading-none text-slate-950">NoDue</h1>
+              <p className="text-xs font-black uppercase text-cyan-700">Tracker</p>
             </div>
           </div>
-        </div>
-      </motion.aside>
 
-      {/* Main Content Area */}
-      <main className="flex-1 p-4 lg:p-8 h-screen overflow-y-auto no-scrollbar scroll-smooth">
-        <div className="max-w-7xl mx-auto pb-20">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, ease: "easeOut" }}
+          <div className="mb-6 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <p className="text-xs font-black uppercase text-slate-500">Signed in as</p>
+            <p className="mt-1 text-xl font-black capitalize text-slate-950">{role}</p>
+          </div>
+
+          <nav className="flex-1 space-y-2">
+            {navItems.map((item) => {
+              const isActive = location.pathname === item.path;
+              return (
+                <button
+                  key={item.label}
+                  disabled={item.disabled}
+                  onClick={() => {
+                    if (!item.disabled) navigate(item.path);
+                    setIsSidebarOpen(false);
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left font-black transition ${
+                    isActive
+                      ? "bg-indigo-600 text-white shadow-soft"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-indigo-700"
+                  } ${item.disabled ? "cursor-not-allowed opacity-45" : ""}`}
+                >
+                  <item.icon size={19} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <button
+            onClick={handleLogout}
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 font-black text-rose-700 transition hover:bg-rose-100"
           >
-            {children}
-          </motion.div>
+            <LogOut size={19} />
+            Sign Out
+          </button>
         </div>
+      </Motion.aside>
+
+      <main className="min-w-0 flex-1 overflow-y-auto pt-16 lg:h-screen lg:pt-0">
+        <Motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+        >
+          {children}
+        </Motion.div>
       </main>
     </div>
   );

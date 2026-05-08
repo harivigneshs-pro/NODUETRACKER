@@ -1,31 +1,29 @@
 import { useState, useEffect, useContext } from "react";
-import { AuthContext } from "../context/AuthContext";
+import { AuthContext } from "../context/auth-context";
 import { fetchStudents, fetchTasksForStudent, fetchStudentTaskStats } from "../api/taskApi";
 import DashboardLayout from "../components/DashboardLayout";
 import TaskCompletionChart from "../components/TaskCompletionChart";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import {
     Users,
     Search,
     GraduationCap,
-    BarChart2,
     CheckCircle,
     AlertCircle,
     Clock,
     X,
-    Loader2,
     ChevronRight,
-    User,
     Mail,
     TrendingUp,
     Award,
     FileText,
     Image as ImageIcon,
-    PieChart
+    PieChart,
+    ArrowLeft
 } from "lucide-react";
 
 const AdvisorDashboard = () => {
-    const { user } = useContext(AuthContext);
+    useContext(AuthContext);
     const [students, setStudents] = useState([]);
     const [selectedStudent, setSelectedStudent] = useState(null);
     const [studentTasks, setStudentTasks] = useState([]);
@@ -34,21 +32,38 @@ const AdvisorDashboard = () => {
     const [viewingImage, setViewingImage] = useState(null);
     const [searchTerm, setSearchTerm] = useState("");
     const [activeView, setActiveView] = useState("overview");
-
-    useEffect(() => {
-        loadStudents();
-    }, []);
+    const [studentStatsData, setStudentStatsData] = useState({});
 
     const loadStudents = async () => {
         try {
             const data = await fetchStudents();
             setStudents(data);
+
+            const statsObj = {};
+            for (const student of data) {
+                try {
+                    const stats = await fetchStudentTaskStats(student._id);
+                    statsObj[student._id] = stats;
+                } catch (err) {
+                    console.error("Failed to fetch stats for", student._id);
+                    console.error(err);
+                }
+            }
+            setStudentStatsData(statsObj);
+
             setLoading(false);
         } catch (err) {
             console.error(err);
             setLoading(false);
         }
     };
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            loadStudents();
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, []);
 
     const selectStudent = async (studentId) => {
         setSelectedStudent(studentId);
@@ -67,28 +82,33 @@ const AdvisorDashboard = () => {
     };
 
     const getStudentStats = (studentId) => {
-        // Mock data - in real app, this would come from API
-        return {
-            total: 8,
-            completed: Math.floor(Math.random() * 8),
-            pending: Math.floor(Math.random() * 3)
-        };
+        return studentStatsData[studentId] || { total: 0, completed: 0, pending: 0, notStarted: 0 };
     };
 
     const getOverallStats = () => {
-        const totalStudents = students.length;
-        const studentsWithAllTasksComplete = Math.floor(totalStudents * 0.3);
-        const studentsWithPendingTasks = totalStudents - studentsWithAllTasksComplete;
-        const totalTasks = totalStudents * 8;
-        const completedTasks = Math.floor(totalTasks * 0.65);
-        
+        let totalStudents = students.length;
+        let studentsWithAllTasksComplete = 0;
+        let totalTasks = 0;
+        let completedTasks = 0;
+
+        for (const studentId in studentStatsData) {
+            const stats = studentStatsData[studentId];
+            totalTasks += stats.total;
+            completedTasks += stats.completed;
+            if (stats.total > 0 && stats.completed === stats.total) {
+                studentsWithAllTasksComplete += 1;
+            }
+        }
+
+        let studentsWithPendingTasks = totalStudents - studentsWithAllTasksComplete;
+
         return {
             totalStudents,
             studentsWithAllTasksComplete,
             studentsWithPendingTasks,
             totalTasks,
             completedTasks,
-            completionRate: Math.round((completedTasks / totalTasks) * 100)
+            completionRate: totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0
         };
     };
 
@@ -116,14 +136,14 @@ const AdvisorDashboard = () => {
             {/* Image Modal */}
             <AnimatePresence>
                 {viewingImage && (
-                    <motion.div
+                    <Motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4"
                         onClick={() => setViewingImage(null)}
                     >
-                        <motion.div
+                        <Motion.div
                             initial={{ scale: 0.9 }}
                             animate={{ scale: 1 }}
                             exit={{ scale: 0.9 }}
@@ -137,8 +157,8 @@ const AdvisorDashboard = () => {
                                 <X size={32} />
                             </button>
                             <img src={viewingImage} alt="Proof" className="max-h-[85vh] object-contain rounded-lg shadow-2xl" />
-                        </motion.div>
-                    </motion.div>
+                        </Motion.div>
+                    </Motion.div>
                 )}
             </AnimatePresence>
 
@@ -163,7 +183,8 @@ const AdvisorDashboard = () => {
                                 }}
                                 className="btn-secondary px-4 py-2"
                             >
-                                ← Back to Overview
+                                <ArrowLeft size={16} className="inline mr-2" />
+                                Back to Overview
                             </button>
                         )}
                     </div>
@@ -250,7 +271,7 @@ const AdvisorDashboard = () => {
                                 };
                                 
                                 return (
-                                    <motion.div
+                                    <Motion.div
                                         key={student._id}
                                         initial={{ opacity: 0, y: 20 }}
                                         animate={{ opacity: 1, y: 0 }}
@@ -327,7 +348,7 @@ const AdvisorDashboard = () => {
                                                 <span className="badge badge-info">In Progress</span>
                                             )}
                                         </div>
-                                    </motion.div>
+                                    </Motion.div>
                                 );
                             })}
                         </div>
@@ -429,7 +450,7 @@ const AdvisorDashboard = () => {
                                     </div>
                                 ) : (
                                     studentTasks.map(task => (
-                                        <motion.div
+                                        <Motion.div
                                             key={task._id}
                                             initial={{ opacity: 0, y: 10 }}
                                             animate={{ opacity: 1, y: 0 }}
@@ -475,7 +496,7 @@ const AdvisorDashboard = () => {
                                                     )}
                                                 </div>
                                             </div>
-                                        </motion.div>
+                                        </Motion.div>
                                     ))
                                 )}
                             </div>

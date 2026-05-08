@@ -1,6 +1,42 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import { CheckCircle, Clock, AlertCircle } from 'lucide-react';
 
+const CustomTooltip = ({ active, payload }) => {
+  if (active && payload && payload.length) {
+    const data = payload[0];
+    return (
+      <div className="bg-white p-3 rounded-lg shadow-lg border border-gray-200">
+        <p className="font-medium text-gray-900">{data.name}</p>
+        <p className="text-sm text-gray-600">
+          {data.value} task{data.value !== 1 ? 's' : ''}
+        </p>
+      </div>
+    );
+  }
+  return null;
+};
+
+const CustomLegend = ({ payload }) => {
+  return (
+    <div className="flex justify-center gap-4 mt-4 flex-wrap">
+      {payload.map((entry, index) => (
+        <div key={index} className="flex items-center gap-2">
+          <div
+            className="w-3 h-3 rounded-full"
+            style={{ backgroundColor: entry.color }}
+          />
+          <span className="text-sm text-gray-600 flex items-center gap-1">
+            {entry.value === 'Completed' && <CheckCircle size={14} />}
+            {entry.value === 'Pending' && <Clock size={14} />}
+            {entry.value === 'Not Started' && <AlertCircle size={14} />}
+            {entry.value}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 const TaskCompletionChart = ({ data, size = 200, showLegend = true, innerRadius = 60 }) => {
   const COLORS = {
     completed: '#10b981', // green-500
@@ -13,42 +49,6 @@ const TaskCompletionChart = ({ data, size = 200, showLegend = true, innerRadius 
     { name: 'Pending', value: data.pending, color: COLORS.pending },
     { name: 'Not Started', value: data.notStarted, color: COLORS.notStarted }
   ].filter(item => item.value > 0);
-
-  const CustomTooltip = ({ active, payload }) => {
-    if (active && payload && payload.length) {
-      const data = payload[0];
-      return (
-        <div className="bg-white p-3 rounded-lg shadow-lg border border-gray-200">
-          <p className="font-medium text-gray-900">{data.name}</p>
-          <p className="text-sm text-gray-600">
-            {data.value} task{data.value !== 1 ? 's' : ''}
-          </p>
-        </div>
-      );
-    }
-    return null;
-  };
-
-  const CustomLegend = ({ payload }) => {
-    return (
-      <div className="flex justify-center gap-4 mt-4">
-        {payload.map((entry, index) => (
-          <div key={index} className="flex items-center gap-2">
-            <div 
-              className="w-3 h-3 rounded-full" 
-              style={{ backgroundColor: entry.color }}
-            />
-            <span className="text-sm text-gray-600 flex items-center gap-1">
-              {entry.value === 'Completed' && <CheckCircle size={14} />}
-              {entry.value === 'Pending' && <Clock size={14} />}
-              {entry.value === 'Not Started' && <AlertCircle size={14} />}
-              {entry.value}
-            </span>
-          </div>
-        ))}
-      </div>
-    );
-  };
 
   if (data.total === 0) {
     return (
