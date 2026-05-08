@@ -2,17 +2,19 @@ import { useState, useEffect, useContext } from "react";
 import { fetchStudentTasks, requestTaskCompletion } from "../api/taskApi";
 import DashboardLayout from "../components/DashboardLayout";
 import Certificate from "../components/Certificate";
-import { AuthContext } from "../context/auth-context";
-import { motion as Motion, AnimatePresence } from "framer-motion";
+import { AuthContext } from "../context/AuthContext";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   CheckCircle,
   Clock,
   Upload,
   FileText,
+  AlertCircle,
   Download,
   Award,
+  Target,
   TrendingUp,
-  ArrowLeft
+  Image as ImageIcon
 } from "lucide-react";
 
 const StudentDashboard = () => {
@@ -39,7 +41,6 @@ const StudentDashboard = () => {
 
   const handleRequest = async (taskId, proofRequired) => {
     let proofImage = null;
-
     if (proofRequired) {
       const fileInput = document.getElementById(`file-${taskId}`);
       if (!fileInput || !fileInput.files[0]) {
@@ -75,10 +76,10 @@ const StudentDashboard = () => {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center">
+      <div className="flex justify-center items-center h-screen">
         <div className="flex flex-col items-center gap-4">
-          <div className="spinner h-8 w-8"></div>
-          <p className="font-bold text-slate-500">Loading your dashboard...</p>
+          <div className="spinner w-8 h-8"></div>
+          <p className="text-gray-600 font-medium">Loading your dashboard...</p>
         </div>
       </div>
     );
@@ -91,24 +92,28 @@ const StudentDashboard = () => {
 
   if (showCertificate) {
     return (
-      <Motion.div
+      <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 print:absolute print:inset-0 print:bg-white print:overflow-visible"
+        className="fixed inset-0 z-50 bg-gray-900 bg-opacity-75 overflow-y-auto print:bg-white print:absolute print:inset-0 print:overflow-visible"
       >
-        <div className="flex min-h-screen flex-col items-center justify-center p-4 print:block print:h-full print:p-0">
-          <div className="glass-panel relative w-full max-w-4xl overflow-hidden bg-white print:w-full print:max-w-none print:rounded-none print:border-none print:shadow-none">
-            <div className="absolute left-4 top-4 z-10 print:hidden">
-              <button onClick={() => setShowCertificate(false)} className="btn-secondary flex items-center gap-2 px-4 py-2 text-sm">
-                <ArrowLeft size={16} />
-                Back
+        <div className="min-h-screen flex flex-col items-center justify-center p-4 print:p-0 print:block print:h-full">
+          <div className="w-full max-w-4xl glass-panel bg-white overflow-hidden relative print:shadow-none print:border-none print:w-full print:max-w-none print:rounded-none">
+            <div className="absolute top-4 left-4 z-10 print:hidden">
+              <button
+                onClick={() => setShowCertificate(false)}
+                className="btn-secondary px-4 py-2 text-sm"
+              >
+                ← Back
               </button>
             </div>
-            <div className="absolute right-4 top-4 z-10 print:hidden">
-              <button onClick={() => window.print()} className="btn-primary flex items-center gap-2 px-4 py-2 text-sm">
-                <Download size={16} />
-                Print Certificate
+            <div className="absolute top-4 right-4 z-10 print:hidden">
+              <button
+                onClick={() => window.print()}
+                className="btn-primary px-4 py-2 text-sm flex items-center gap-2"
+              >
+                <Download size={16} /> Print Certificate
               </button>
             </div>
             <div className="relative h-[800px] bg-white print:h-screen print:w-screen">
@@ -120,167 +125,232 @@ const StudentDashboard = () => {
             </div>
           </div>
         </div>
-      </Motion.div>
+      </motion.div>
     );
   }
 
   return (
     <DashboardLayout role="student">
-      <div className="page-wrap">
-        <div className="page-header">
-          <div>
-            <h1 className="page-title">Hi, {user?.name?.split(" ")[0] || "Student"}</h1>
-            <p className="page-subtitle">Track your academic clearance tasks with a cleaner workflow.</p>
-          </div>
-          {allCompleted && (
-            <button onClick={() => setShowCertificate(true)} className="btn-success flex items-center gap-2">
-              <Award size={18} />
-              Get Certificate
-            </button>
-          )}
+      <div className="max-w-7xl mx-auto p-6">
+        {/* Header */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            Welcome back, {user?.name?.split(' ')[0] || 'Student'}
+          </h1>
+          <p className="text-gray-600">
+            Track your progress and manage your academic tasks
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="glass-card stat-card">
-            <p className="stat-label">Completed</p>
-            <div className="mt-3 flex items-center justify-between">
-              <p className="stat-value text-emerald-600">{completedCount}</p>
-              <CheckCircle className="text-emerald-600" size={28} />
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="glass-card p-6"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Completed Tasks</p>
+                <p className="text-3xl font-bold text-green-600">{completedCount}</p>
+              </div>
+              <div className="p-3 bg-green-100 rounded-full">
+                <CheckCircle size={24} className="text-green-600" />
+              </div>
             </div>
-          </div>
-          <div className="glass-card stat-card">
-            <p className="stat-label">Pending</p>
-            <div className="mt-3 flex items-center justify-between">
-              <p className="stat-value text-amber-600">{pendingCount}</p>
-              <Clock className="text-amber-600" size={28} />
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="glass-card p-6"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Pending Tasks</p>
+                <p className="text-3xl font-bold text-orange-600">{pendingCount}</p>
+              </div>
+              <div className="p-3 bg-orange-100 rounded-full">
+                <Clock size={24} className="text-orange-600" />
+              </div>
             </div>
-          </div>
-          <div className="glass-card stat-card">
-            <p className="stat-label">Progress</p>
-            <div className="mt-3 flex items-center justify-between">
-              <p className="stat-value text-indigo-600">{Math.round(progressPercentage)}%</p>
-              <TrendingUp className="text-indigo-600" size={28} />
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="glass-card p-6"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Progress</p>
+                <p className="text-3xl font-bold text-blue-600">{Math.round(progressPercentage)}%</p>
+              </div>
+              <div className="p-3 bg-blue-100 rounded-full">
+                <TrendingUp size={24} className="text-blue-600" />
+              </div>
             </div>
-          </div>
+          </motion.div>
         </div>
 
-        <div className="glass-card section-card mt-5">
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-xl font-black text-slate-950">Overall Progress</h2>
-            <p className="text-sm font-bold text-slate-500">
+        {/* Progress Bar */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="glass-card p-6 mb-8"
+        >
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Overall Progress</h3>
+            <span className="text-sm font-medium text-gray-600">
               {completedCount} of {tasks.length} tasks completed
-            </p>
+            </span>
           </div>
-          <div className="progress-track">
-            <Motion.div
+          <div className="w-full bg-gray-200 rounded-full h-3">
+            <motion.div
               initial={{ width: 0 }}
               animate={{ width: `${progressPercentage}%` }}
-              transition={{ duration: 0.7, ease: "easeOut" }}
-              className="progress-fill"
+              transition={{ duration: 1, ease: "easeOut" }}
+              className="bg-blue-600 h-3 rounded-full"
             />
           </div>
-        </div>
+        </motion.div>
 
+        {/* Success Banner */}
         <AnimatePresence>
           {allCompleted && (
-            <Motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 12 }}
-              className="mt-5 rounded-3xl border border-emerald-200 bg-emerald-50 p-5"
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="glass-card p-6 mb-8 bg-green-50 border-green-200"
             >
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h3 className="text-xl font-black text-emerald-900">All tasks cleared</h3>
-                  <p className="mt-1 font-semibold text-emerald-700">Your no-due certificate is ready.</p>
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-green-100 rounded-full">
+                  <Award size={32} className="text-green-600" />
                 </div>
-                <button onClick={() => setShowCertificate(true)} className="btn-success flex items-center justify-center gap-2">
-                  <Award size={18} />
-                  Download Certificate
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-green-900 mb-1">
+                    Congratulations!
+                  </h3>
+                  <p className="text-green-700">
+                    You have completed all your tasks. Your certificate is ready for download.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowCertificate(true)}
+                  className="btn-success px-6 py-3 flex items-center gap-2"
+                >
+                  <Award size={20} />
+                  Get Certificate
                 </button>
               </div>
-            </Motion.div>
+            </motion.div>
           )}
         </AnimatePresence>
 
-        <div className="glass-card section-card mt-5">
-          <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-xl font-black text-slate-950">Tasks</h2>
-            <span className="badge badge-info">{tasks.length} total</span>
-          </div>
-
-          <div className="space-y-4">
-            {tasks.map((task, index) => (
-              <Motion.div
-                key={task._id}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.04 }}
-                className="data-row md:grid-cols-[minmax(0,1fr)_auto]"
-              >
-                <div className="min-w-0">
-                  <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <span className={`badge ${task.completedByTeacher ? "badge-success" : task.requestSent ? "badge-warning" : "badge-info"}`}>
-                      {task.completedByTeacher ? "Approved" : task.requestSent ? "Under Review" : "Open"}
+        {/* Tasks Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {tasks.map((task, index) => (
+            <motion.div
+              key={task._id}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 * index }}
+              className="glass-card p-6 hover:shadow-medium transition-all duration-200"
+            >
+              {/* Task Header */}
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-2">
+                    <FileText size={16} className="text-gray-400" />
+                    <span className={`badge ${
+                      task.completedByTeacher ? 'badge-success' : 'badge-info'
+                    }`}>
+                      {task.completedByTeacher ? 'Completed' : 'In Progress'}
                     </span>
-                    {task.taskId?.proofRequired && !task.completedByTeacher && (
-                      <span className="badge badge-warning">Proof Required</span>
-                    )}
                   </div>
-                  <h3 className="text-lg font-black text-slate-950">
-                    {task.taskId?.title || "Untitled Task"}
+                  <h3 className={`font-semibold text-gray-900 mb-1 ${
+                    task.completedByTeacher ? 'line-through opacity-60' : ''
+                  }`}>
+                    {task.taskId?.title}
                   </h3>
-                  <p className="mt-2 max-w-3xl text-sm font-semibold leading-6 text-slate-600">
-                    {task.taskId?.description || "No description available"}
-                  </p>
-
-                  {!task.completedByTeacher && !task.requestSent && task.taskId?.proofRequired && (
-                    <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4">
-                      <label className="mb-2 block text-sm font-black text-slate-700">Upload Proof</label>
-                      <input
-                        type="file"
-                        id={`file-${task._id}`}
-                        accept="image/*"
-                        className="w-full text-sm font-semibold text-slate-500 file:mr-4 file:rounded-xl file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:font-black file:text-indigo-700 hover:file:bg-indigo-100"
-                      />
-                    </div>
+                  {task.taskId?.createdBy && (
+                    <p className="text-xs text-gray-500 mb-2">
+                      Assigned by: <span className="font-medium">{task.taskId.createdBy.name}</span> ({task.taskId.createdBy.role})
+                    </p>
                   )}
                 </div>
+                {task.taskId?.proofRequired && !task.completedByTeacher && (
+                  <span className="badge badge-warning text-xs">
+                    Proof Required
+                  </span>
+                )}
+              </div>
 
-                <div className="flex min-w-[170px] justify-start md:justify-end">
-                  {task.completedByTeacher ? (
-                    <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 font-black text-emerald-700">
-                      <CheckCircle size={17} />
-                      Approved
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => handleRequest(task._id, task.taskId?.proofRequired)}
-                      disabled={task.requestSent || uploadingTaskId === task._id}
-                      className={`${task.requestSent ? "btn-secondary" : "btn-primary"} flex min-w-[160px] items-center justify-center gap-2`}
-                    >
-                      {uploadingTaskId === task._id ? (
-                        <>
-                          <div className="spinner h-4 w-4"></div>
-                          Uploading
-                        </>
-                      ) : task.requestSent ? (
-                        <>
-                          <Clock size={17} />
-                          Under Review
-                        </>
-                      ) : (
-                        <>
-                          <Upload size={17} />
-                          {task.taskId?.proofRequired ? "Submit Proof" : "Mark Complete"}
-                        </>
-                      )}
-                    </button>
-                  )}
+              {/* Task Description */}
+              <p className="text-gray-600 text-sm mb-6 leading-relaxed">
+                {task.taskId?.description}
+              </p>
+
+              {/* File Upload */}
+              {!task.completedByTeacher && !task.requestSent && task.taskId?.proofRequired && (
+                <div className="bg-gray-50 border-2 border-dashed border-gray-200 rounded-lg p-4 mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Upload Proof
+                  </label>
+                  <input
+                    type="file"
+                    id={`file-${task._id}`}
+                    accept="image/*"
+                    className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
+                  />
                 </div>
-              </Motion.div>
-            ))}
-          </div>
+              )}
+
+              {/* Action Button */}
+              <div className="flex gap-2">
+                {!task.completedByTeacher && (
+                  <button
+                    onClick={() => handleRequest(task._id, task.taskId?.proofRequired)}
+                    disabled={task.requestSent || uploadingTaskId === task._id}
+                    className={`flex-1 py-2 px-4 rounded-lg font-medium transition-all flex items-center justify-center gap-2 ${
+                      task.requestSent
+                        ? 'bg-gray-100 text-gray-500 cursor-not-allowed'
+                        : 'btn-primary'
+                    }`}
+                  >
+                    {uploadingTaskId === task._id ? (
+                      <>
+                        <div className="spinner w-4 h-4"></div>
+                        Uploading...
+                      </>
+                    ) : task.requestSent ? (
+                      <>
+                        <Clock size={16} />
+                        Under Review
+                      </>
+                    ) : (
+                      <>
+                        <Upload size={16} />
+                        {task.taskId?.proofRequired ? 'Submit Proof' : 'Mark Complete'}
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {task.completedByTeacher && (
+                  <div className="flex-1 py-2 px-4 bg-green-50 text-green-700 rounded-lg font-medium text-center flex items-center justify-center gap-2">
+                    <CheckCircle size={16} />
+                    Approved
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          ))}
         </div>
       </div>
     </DashboardLayout>
