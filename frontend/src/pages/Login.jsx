@@ -2,7 +2,7 @@ import { useState, useContext } from "react";
 import { AuthContext } from "../context/auth-context";
 import { useNavigate } from "react-router-dom";
 import { motion as Motion } from "framer-motion";
-import { AlertCircle, Eye, EyeOff } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, GraduationCap } from "lucide-react";
 
 const Login = () => {
   const { login } = useContext(AuthContext);
@@ -12,11 +12,10 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setLoading(true);
     setError(null);
-
     try {
       const user = await login(formData.email, formData.password);
       if (user.role === "teacher") navigate("/teacher/dashboard");
@@ -31,80 +30,28 @@ const Login = () => {
   };
 
   return (
-    <div className="auth-theme-page">
-      <Motion.div
-        initial={{ opacity: 0, y: 18 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35 }}
-        className="auth-theme-shell"
-      >
-        <div className="auth-theme-art">
-          <div className="auth-brand">NDT</div>
-          <div className="auth-art-copy">
-            <h2>Clear your dues,<br />keep moving forward</h2>
-            <div className="auth-art-dots">
-              <span />
-              <span />
-              <span />
-            </div>
-          </div>
+    <div className="auth-page">
+      <section className="auth-visual">
+        <div className="auth-visual-content">
+          <span className="eyebrow" style={{ color: "#bce0cf" }}>Academic clearance, simplified</span>
+          <h1>Clear every step.<br />Stay on track.</h1>
+          <p>NoDue Tracker gives students and faculty one clear view of assignments, approvals, and graduation readiness.</p>
         </div>
-
-        <div className="auth-theme-form">
-          <h1>Log in</h1>
-          <p className="mt-5 text-sm">
-            Don't have an account?{" "}
-            <button onClick={() => navigate("/register")} className="auth-theme-link">
-              Create account
-            </button>
-          </p>
-
-          {error && (
-            <Motion.div
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="auth-theme-error mt-8 flex items-start gap-3"
-            >
-              <AlertCircle size={18} className="mt-0.5 shrink-0" />
-              <span className="text-sm font-semibold">{error}</span>
-            </Motion.div>
-          )}
-
-          <form onSubmit={handleSubmit} className="mt-10 space-y-4">
-            <input
-              type="email"
-              required
-              className="auth-theme-field"
-              placeholder="Email"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            />
-
-            <div className="auth-theme-password">
-              <input
-                type={showPassword ? "text" : "password"}
-                required
-                className="auth-theme-field"
-                placeholder="Enter your password"
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="auth-theme-eye"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-              </button>
-            </div>
-
-            <button type="submit" disabled={loading} className="auth-theme-submit !mt-8">
-              {loading ? "Signing in..." : "Log in"}
-            </button>
+      </section>
+      <main className="auth-panel">
+        <Motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="auth-card">
+          <div className="auth-card-logo"><GraduationCap size={24} /></div>
+          <h2>Welcome back</h2>
+          <p className="auth-subtitle">Sign in to continue to your workspace.</p>
+          {error && <div className="auth-error" style={{ marginBottom: 14 }}><AlertCircle size={16} style={{ verticalAlign: "middle", marginRight: 7 }} />{error}</div>}
+          <form onSubmit={handleSubmit} className="auth-form">
+            <label className="auth-label">Email address<input type="email" required className="field" placeholder="name@college.edu" value={formData.email} onChange={(event) => setFormData({ ...formData, email: event.target.value })} /></label>
+            <label className="auth-label">Password<span className="password-wrap"><input type={showPassword ? "text" : "password"} required className="field" placeholder="Enter your password" value={formData.password} onChange={(event) => setFormData({ ...formData, password: event.target.value })} /><button type="button" onClick={() => setShowPassword(!showPassword)} className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></span></label>
+            <button type="submit" disabled={loading} className="primary-button" style={{ width: "100%", marginTop: 4 }}>{loading ? "Signing in..." : "Sign in"}</button>
           </form>
-        </div>
-      </Motion.div>
+          <p className="auth-footer">New to NoDue? <button onClick={() => navigate("/register")}>Create an account</button></p>
+        </Motion.div>
+      </main>
     </div>
   );
 };

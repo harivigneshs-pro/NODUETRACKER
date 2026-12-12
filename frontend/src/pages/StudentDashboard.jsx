@@ -1,21 +1,10 @@
-import { useState, useEffect, useContext } from "react";
-import { fetchStudentTasks, requestTaskCompletion } from "../api/taskApi";
+import { useContext, useEffect, useState } from "react";
+import { AuthContext } from "../context/auth-context";
 import DashboardLayout from "../components/DashboardLayout";
 import Certificate from "../components/Certificate";
-import { AuthContext } from "../context/AuthContext";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  CheckCircle,
-  Clock,
-  Upload,
-  FileText,
-  AlertCircle,
-  Download,
-  Award,
-  Target,
-  TrendingUp,
-  Image as ImageIcon
-} from "lucide-react";
+import { fetchStudentTasks, requestTaskCompletion } from "../api/taskApi";
+import { motion as Motion, AnimatePresence } from "framer-motion";
+import { Award, CheckCircle, Clock, Download, FileText, Image as ImageIcon, Target, Upload } from "lucide-react";
 
 const StudentDashboard = () => {
   const { user } = useContext(AuthContext);
@@ -26,34 +15,23 @@ const StudentDashboard = () => {
 
   const loadTasks = async () => {
     try {
-      const data = await fetchStudentTasks();
-      setTasks(data);
-    } catch (err) {
-      console.error(err);
+      setTasks(await fetchStudentTasks());
+    } catch (error) {
+      console.error(error);
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    loadTasks();
-  }, []);
+  useEffect(() => { loadTasks(); }, []);
 
   const handleRequest = async (taskId, proofRequired) => {
     let proofImage = null;
     if (proofRequired) {
       const fileInput = document.getElementById(`file-${taskId}`);
-      if (!fileInput || !fileInput.files[0]) {
-        alert("Please select a screenshot/image as proof.");
-        return;
-      }
-
+      if (!fileInput?.files[0]) return alert("Please select an image as proof.");
       const file = fileInput.files[0];
-      if (file.size > 10 * 1024 * 1024) {
-        alert("File too large. Please upload image under 10MB.");
-        return;
-      }
-
+      if (file.size > 10 * 1024 * 1024) return alert("Please upload an image under 10MB.");
       setUploadingTaskId(taskId);
       proofImage = await new Promise((resolve) => {
         const reader = new FileReader();
@@ -63,295 +41,76 @@ const StudentDashboard = () => {
     } else {
       setUploadingTaskId(taskId);
     }
-
     try {
       await requestTaskCompletion(taskId, proofImage);
-      loadTasks();
-    } catch (err) {
-      alert(err.message || "Failed to send request");
+      await loadTasks();
+    } catch (error) {
+      alert(error.message || "Failed to send request");
     } finally {
       setUploadingTaskId(null);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-screen">
-        <div className="flex flex-col items-center gap-4">
-          <div className="spinner w-8 h-8"></div>
-          <p className="text-gray-600 font-medium">Loading your dashboard...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <DashboardLayout role="student"><div className="loading-state"><div><div className="spinner" style={{ margin: "0 auto 12px" }} /><p>Loading your workspace...</p></div></div></DashboardLayout>;
 
-  const allCompleted = tasks.length > 0 && tasks.every(t => t.completedByTeacher);
-  const pendingCount = tasks.filter(t => !t.completedByTeacher).length;
-  const completedCount = tasks.filter(t => t.completedByTeacher).length;
-  const progressPercentage = tasks.length > 0 ? (completedCount / tasks.length) * 100 : 0;
-
-  if (showCertificate) {
-    return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 bg-gray-900 bg-opacity-75 overflow-y-auto print:bg-white print:absolute print:inset-0 print:overflow-visible"
-      >
-        <div className="min-h-screen flex flex-col items-center justify-center p-4 print:p-0 print:block print:h-full">
-          <div className="w-full max-w-4xl glass-panel bg-white overflow-hidden relative print:shadow-none print:border-none print:w-full print:max-w-none print:rounded-none">
-            <div className="absolute top-4 left-4 z-10 print:hidden">
-              <button
-                onClick={() => setShowCertificate(false)}
-                className="btn-secondary px-4 py-2 text-sm"
-              >
-                ← Back
-              </button>
-            </div>
-            <div className="absolute top-4 right-4 z-10 print:hidden">
-              <button
-                onClick={() => window.print()}
-                className="btn-primary px-4 py-2 text-sm flex items-center gap-2"
-              >
-                <Download size={16} /> Print Certificate
-              </button>
-            </div>
-            <div className="relative h-[800px] bg-white print:h-screen print:w-screen">
-              <Certificate
-                studentName={user?.name || "Student"}
-                batch={user?.batch || "N/A"}
-                date={new Date().toLocaleDateString()}
-              />
-            </div>
-          </div>
-        </div>
-      </motion.div>
-    );
-  }
+  const completed = tasks.filter((task) => task.completedByTeacher).length;
+  const waiting = tasks.filter((task) => task.requestSent && !task.completedByTeacher).length;
+  const pending = tasks.length - completed - waiting;
+  const progress = tasks.length ? Math.round((completed / tasks.length) * 100) : 0;
+  const allCompleted = tasks.length > 0 && completed === tasks.length;
 
   return (
     <DashboardLayout role="student">
-      <div className="max-w-7xl mx-auto p-6">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">
-            Welcome back, {user?.name?.split(' ')[0] || 'Student'}
-          </h1>
-          <p className="text-gray-600">
-            Track your progress and manage your academic tasks
-          </p>
-        </div>
-
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="glass-card p-6"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Completed Tasks</p>
-                <p className="text-3xl font-bold text-green-600">{completedCount}</p>
-              </div>
-              <div className="p-3 bg-green-100 rounded-full">
-                <CheckCircle size={24} className="text-green-600" />
-              </div>
+      <AnimatePresence>
+        {showCertificate && (
+          <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="modal-backdrop">
+            <div className="modal" style={{ width: "min(920px, calc(100vw - 40px))", height: "min(680px, calc(100vh - 40px))" }}>
+              <div className="modal-head"><h2>No-Due Certificate</h2><div style={{ display: "flex", gap: 8 }}><button className="secondary-button" onClick={() => setShowCertificate(false)}>Close</button><button className="primary-button" onClick={() => window.print()}><Download size={17} /> Print</button></div></div>
+              <div className="modal-body" style={{ padding: 0, height: "calc(100% - 77px)", overflow: "hidden" }}><Certificate studentName={user?.name || "Student"} batch={user?.batch || "N/A"} date={new Date().toLocaleDateString()} /></div>
             </div>
-          </motion.div>
+          </Motion.div>
+        )}
+      </AnimatePresence>
+      <div className="page-container">
+        <header className="page-heading">
+          <div><span className="eyebrow">Student workspace</span><h1>Good morning, {user?.name?.split(" ")[0] || "Student"}</h1><p>Review tasks and keep your clearance current.</p></div>
+          {allCompleted && <button className="primary-button" onClick={() => setShowCertificate(true)}><Award size={18} /> View certificate</button>}
+        </header>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="glass-card p-6"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Pending Tasks</p>
-                <p className="text-3xl font-bold text-orange-600">{pendingCount}</p>
-              </div>
-              <div className="p-3 bg-orange-100 rounded-full">
-                <Clock size={24} className="text-orange-600" />
-              </div>
-            </div>
-          </motion.div>
+        <section className="stats-grid">
+          <div className="stat-card"><div className="stat-card-head"><small>Completed</small><span className="stat-icon"><CheckCircle size={19} /></span></div><strong>{completed}</strong><span className="trend">Approved by faculty</span></div>
+          <div className="stat-card"><div className="stat-card-head"><small>Awaiting review</small><span className="stat-icon" style={{ background: "#fff1d9", color: "#b87924" }}><Clock size={19} /></span></div><strong>{waiting}</strong><span className="trend">Submitted requests</span></div>
+          <div className="stat-card"><div className="stat-card-head"><small>Overall progress</small><span className="stat-icon"><Target size={19} /></span></div><strong>{progress}%</strong><span className="trend">{completed} of {tasks.length} tasks</span></div>
+        </section>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="glass-card p-6"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Progress</p>
-                <p className="text-3xl font-bold text-blue-600">{Math.round(progressPercentage)}%</p>
+        <section className="panel">
+          <div className="panel-header"><div><h2>My clearance tasks</h2><p style={{ margin: "5px 0 0", color: "var(--muted)", fontSize: 13 }}>{pending} not started, {waiting} awaiting approval</p></div><span className="badge badge-info">{tasks.length} total</span></div>
+          <div className="panel-body">
+            {tasks.length === 0 ? <div style={{ textAlign: "center", padding: "36px 12px", color: "var(--muted)" }}><FileText size={32} style={{ marginBottom: 10 }} /><p>No tasks have been assigned yet.</p></div> : (
+              <div className="task-list">
+                {tasks.map((task) => {
+                  const status = task.completedByTeacher ? "Completed" : task.requestSent ? "Waiting review" : "Not started";
+                  const iconClass = task.completedByTeacher ? "done" : task.requestSent ? "waiting" : "";
+                  return (
+                    <Motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} key={task._id} className="task-row">
+                      <div className={`task-status-icon ${iconClass}`}>{task.completedByTeacher ? <CheckCircle size={19} /> : task.requestSent ? <Clock size={19} /> : <FileText size={19} />}</div>
+                      <div><h3>{task.taskId?.title || "Untitled task"}</h3><p>{task.taskId?.description || "No description provided"}</p>{task.taskId?.createdBy?.name && <p>Assigned by {task.taskId.createdBy.name}</p>}</div>
+                      <div className="task-actions">
+                        <span className={`badge ${task.completedByTeacher ? "badge-success" : task.requestSent ? "badge-warning" : "badge-info"}`}>{status}</span>
+                        {!task.completedByTeacher && (
+                          <>
+                            {task.taskId?.proofRequired && <label className="proof-link" title="Choose proof image"><input id={`file-${task._id}`} type="file" accept="image/*" hidden /><span style={{ width: "100%", height: "100%", display: "grid", placeItems: "center", color: "#7b8781" }}><ImageIcon size={17} /></span></label>}
+                            <button disabled={uploadingTaskId === task._id} className="primary-button" onClick={() => handleRequest(task._id, task.taskId?.proofRequired)}><Upload size={16} />{uploadingTaskId === task._id ? "Sending..." : task.requestSent ? "Resubmit" : "Submit"}</button>
+                          </>
+                        )}
+                      </div>
+                    </Motion.div>
+                  );
+                })}
               </div>
-              <div className="p-3 bg-blue-100 rounded-full">
-                <TrendingUp size={24} className="text-blue-600" />
-              </div>
-            </div>
-          </motion.div>
-        </div>
-
-        {/* Progress Bar */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-          className="glass-card p-6 mb-8"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">Overall Progress</h3>
-            <span className="text-sm font-medium text-gray-600">
-              {completedCount} of {tasks.length} tasks completed
-            </span>
+            )}
           </div>
-          <div className="w-full bg-gray-200 rounded-full h-3">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${progressPercentage}%` }}
-              transition={{ duration: 1, ease: "easeOut" }}
-              className="bg-blue-600 h-3 rounded-full"
-            />
-          </div>
-        </motion.div>
-
-        {/* Success Banner */}
-        <AnimatePresence>
-          {allCompleted && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="glass-card p-6 mb-8 bg-green-50 border-green-200"
-            >
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-green-100 rounded-full">
-                  <Award size={32} className="text-green-600" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="text-xl font-bold text-green-900 mb-1">
-                    Congratulations!
-                  </h3>
-                  <p className="text-green-700">
-                    You have completed all your tasks. Your certificate is ready for download.
-                  </p>
-                </div>
-                <button
-                  onClick={() => setShowCertificate(true)}
-                  className="btn-success px-6 py-3 flex items-center gap-2"
-                >
-                  <Award size={20} />
-                  Get Certificate
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Tasks Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {tasks.map((task, index) => (
-            <motion.div
-              key={task._id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 * index }}
-              className="glass-card p-6 hover:shadow-medium transition-all duration-200"
-            >
-              {/* Task Header */}
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-2">
-                    <FileText size={16} className="text-gray-400" />
-                    <span className={`badge ${
-                      task.completedByTeacher ? 'badge-success' : 'badge-info'
-                    }`}>
-                      {task.completedByTeacher ? 'Completed' : 'In Progress'}
-                    </span>
-                  </div>
-                  <h3 className={`font-semibold text-gray-900 mb-1 ${
-                    task.completedByTeacher ? 'line-through opacity-60' : ''
-                  }`}>
-                    {task.taskId?.title}
-                  </h3>
-                  {task.taskId?.createdBy && (
-                    <p className="text-xs text-gray-500 mb-2">
-                      Assigned by: <span className="font-medium">{task.taskId.createdBy.name}</span> ({task.taskId.createdBy.role})
-                    </p>
-                  )}
-                </div>
-                {task.taskId?.proofRequired && !task.completedByTeacher && (
-                  <span className="badge badge-warning text-xs">
-                    Proof Required
-                  </span>
-                )}
-              </div>
-
-              {/* Task Description */}
-              <p className="text-gray-600 text-sm mb-6 leading-relaxed">
-                {task.taskId?.description}
-              </p>
-
-              {/* File Upload */}
-              {!task.completedByTeacher && !task.requestSent && task.taskId?.proofRequired && (
-                <div className="bg-gray-50 border-2 border-dashed border-gray-200 rounded-lg p-4 mb-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Upload Proof
-                  </label>
-                  <input
-                    type="file"
-                    id={`file-${task._id}`}
-                    accept="image/*"
-                    className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
-                  />
-                </div>
-              )}
-
-              {/* Action Button */}
-              <div className="flex gap-2">
-                {!task.completedByTeacher && (
-                  <button
-                    onClick={() => handleRequest(task._id, task.taskId?.proofRequired)}
-                    disabled={task.requestSent || uploadingTaskId === task._id}
-                    className={`flex-1 py-2 px-4 rounded-lg font-medium transition-all flex items-center justify-center gap-2 ${
-                      task.requestSent
-                        ? 'bg-gray-100 text-gray-500 cursor-not-allowed'
-                        : 'btn-primary'
-                    }`}
-                  >
-                    {uploadingTaskId === task._id ? (
-                      <>
-                        <div className="spinner w-4 h-4"></div>
-                        Uploading...
-                      </>
-                    ) : task.requestSent ? (
-                      <>
-                        <Clock size={16} />
-                        Under Review
-                      </>
-                    ) : (
-                      <>
-                        <Upload size={16} />
-                        {task.taskId?.proofRequired ? 'Submit Proof' : 'Mark Complete'}
-                      </>
-                    )}
-                  </button>
-                )}
-
-                {task.completedByTeacher && (
-                  <div className="flex-1 py-2 px-4 bg-green-50 text-green-700 rounded-lg font-medium text-center flex items-center justify-center gap-2">
-                    <CheckCircle size={16} />
-                    Approved
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          ))}
-        </div>
+        </section>
       </div>
     </DashboardLayout>
   );

@@ -1,536 +1,103 @@
-import { useState, useEffect, useContext } from "react";
-import { fetchStudents, fetchTasksForStudent, approveStudentTask, createTaskForAllStudents as createTask } from "../api/taskApi";
+import { useContext, useEffect, useState } from "react";
 import DashboardLayout from "../components/DashboardLayout";
-import { AuthContext } from "../context/AuthContext";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  Users,
-  CheckCircle,
-  XCircle,
-  Clock,
-  Search,
-  Plus,
-  Image as ImageIcon,
-  Loader2,
-  FileText,
-  Filter,
-  User,
-  GraduationCap,
-  Mail,
-  TrendingUp,
-  Award,
-  AlertCircle
-} from "lucide-react";
+import { AuthContext } from "../context/auth-context";
+import { approveStudentTask, createTaskForAllStudents, fetchStudents, fetchTasksForStudent } from "../api/taskApi";
+import { AnimatePresence, motion as Motion } from "framer-motion";
+import { CheckCircle, Clock, Image as ImageIcon, Plus, Search, UserCheck, Users, X } from "lucide-react";
 
 const TeacherDashboard = () => {
   const { user } = useContext(AuthContext);
   const [students, setStudents] = useState([]);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [studentTasks, setStudentTasks] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [pendingRequests, setPendingRequests] = useState([]);
   const [activeTab, setActiveTab] = useState("students");
-  const [allPendingRequests, setAllPendingRequests] = useState([]);
-  const [viewingImage, setViewingImage] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
-
-  // Create Task State
-  const [newTaskTitle, setNewTaskTitle] = useState("");
-  const [newTaskDesc, setNewTaskDesc] = useState("");
-  const [newTaskProof, setNewTaskProof] = useState(false);
+  const [viewingImage, setViewingImage] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [showCreate, setShowCreate] = useState(false);
+  const [newTask, setNewTask] = useState({ title: "", description: "", proofRequired: false });
 
   const loadStudents = async () => {
     try {
       const data = await fetchStudents();
       setStudents(data);
-      setLoading(false);
-      fetchAllPendingRequests(data);
-    } catch (err) {
-      console.error(err);
+      const requests = [];
+      await Promise.all(data.map(async (student) => {
+        try {
+          const tasks = await fetchTasksForStudent(student._id);
+          tasks.filter((task) => task.requestSent && !task.completedByTeacher).forEach((task) => requests.push({ ...task, studentName: student.name, studentBatch: student.batch }));
+        } catch (error) { console.error(error); }
+      }));
+      setPendingRequests(requests);
+    } catch (error) {
+      console.error(error);
+    } finally {
       setLoading(false);
     }
   };
 
-  const fetchAllPendingRequests = async (studentList) => {
-    let requests = [];
-    for (const student of studentList) {
-      try {
-        const tasks = await fetchTasksForStudent(student._id);
-        const pending = tasks.filter(t => t.requestSent && !t.completedByTeacher);
-        const pendingWithInfo = pending.map(task => ({
-          ...task,
-          studentName: student.name,
-          studentBatch: student.batch,
-          studentEmail: student.email,
-          sid: student._id
-        }));
-        requests = [...requests, ...pendingWithInfo];
-      } catch (err) {
-        console.error("Skipping student", student._id);
-      }
-    }
-    setAllPendingRequests(requests);
-  };
-
-  useEffect(() => {
-    loadStudents();
-  }, []);
+  useEffect(() => { loadStudents(); }, []);
 
   const selectStudent = async (studentId) => {
     setSelectedStudent(studentId);
-    try {
-      const tasks = await fetchTasksForStudent(studentId);
-      setStudentTasks(tasks);
-    } catch (err) {
-      console.error(err);
-    }
+    setStudentTasks(await fetchTasksForStudent(studentId));
   };
 
-  const handleApprove = async (taskId, isBulkView = false) => {
-    try {
-      await approveStudentTask(taskId);
-      if (isBulkView) {
-        setAllPendingRequests(prev => prev.filter(t => t._id !== taskId));
-      } else {
-        const tasks = await fetchTasksForStudent(selectedStudent);
-        setStudentTasks(tasks);
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Failed to approve task");
-    }
+  const approve = async (taskId, bulk = false) => {
+    await approveStudentTask(taskId);
+    if (bulk) setPendingRequests((items) => items.filter((item) => item._id !== taskId));
+    if (selectedStudent) setStudentTasks(await fetchTasksForStudent(selectedStudent));
   };
 
-  const handleCreateTask = async (e) => {
-    e.preventDefault();
-    try {
-      await createTask({
-        title: newTaskTitle,
-        description: newTaskDesc,
-        proofRequired: newTaskProof
-      });
-      setNewTaskTitle("");
-      setNewTaskDesc("");
-      setNewTaskProof(false);
-      alert("Task created successfully for all students!");
-      loadStudents();
-    } catch (err) {
-      alert("Failed to create task");
-    }
+  const createTask = async (event) => {
+    event.preventDefault();
+    await createTaskForAllStudents(newTask);
+    setNewTask({ title: "", description: "", proofRequired: false });
+    setShowCreate(false);
+    await loadStudents();
   };
 
-  const getStudentStats = (studentId) => {
-    // This would need to be calculated from actual data
-    // For now, returning mock data
-    return {
-      total: 5,
-      completed: Math.floor(Math.random() * 5),
-      pending: Math.floor(Math.random() * 3)
-    };
-  };
-
-  const filteredStudents = students.filter(s =>
-    s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (s.batch && s.batch.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    (s.email && s.email.toLowerCase().includes(searchTerm.toLowerCase()))
+  const filtered = students.filter((student) =>
+    student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (student.batch || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (student.email || "").toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-screen">
-        <div className="flex flex-col items-center gap-4">
-          <div className="spinner w-8 h-8"></div>
-          <p className="text-gray-600 font-medium">Loading dashboard...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <DashboardLayout role="teacher"><div className="loading-state"><div><div className="spinner" style={{ margin: "0 auto 12px" }} /><p>Loading teacher workspace...</p></div></div></DashboardLayout>;
 
   return (
     <DashboardLayout role={user?.role || "teacher"}>
-      {/* Image Modal */}
       <AnimatePresence>
-        {viewingImage && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4"
-            onClick={() => setViewingImage(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.9 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0.9 }}
-              className="bg-transparent max-w-5xl max-h-full overflow-hidden relative"
-              onClick={e => e.stopPropagation()}
-            >
-              <button
-                className="absolute -top-12 right-0 text-white hover:text-red-400 transition-colors"
-                onClick={() => setViewingImage(null)}
-              >
-                <XCircle size={32} />
-              </button>
-              <img src={viewingImage} alt="Proof" className="max-h-[85vh] object-contain rounded-lg shadow-2xl" />
-            </motion.div>
-          </motion.div>
-        )}
+        {viewingImage && <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="modal-backdrop" onClick={() => setViewingImage(null)}><Motion.div initial={{ scale: .96 }} animate={{ scale: 1 }} className="image-modal" onClick={(event) => event.stopPropagation()}><button className="modal-close" style={{ position: "absolute", right: 28, top: 28, zIndex: 2 }} onClick={() => setViewingImage(null)}><X size={18} /></button><img src={viewingImage} alt="Task proof" /></Motion.div></Motion.div>}
+        {showCreate && <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="modal-backdrop"><form onSubmit={createTask} className="modal"><div className="modal-head"><h2>Create task</h2><button type="button" className="modal-close" onClick={() => setShowCreate(false)}><X size={18} /></button></div><div className="modal-body" style={{ display: "grid", gap: 14 }}><label className="auth-label">Title<input required className="field" value={newTask.title} onChange={(event) => setNewTask({ ...newTask, title: event.target.value })} /></label><label className="auth-label">Description<textarea className="field" value={newTask.description} onChange={(event) => setNewTask({ ...newTask, description: event.target.value })} /></label><label style={{ display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" checked={newTask.proofRequired} onChange={(event) => setNewTask({ ...newTask, proofRequired: event.target.checked })} /> Proof image required</label><button type="submit" className="primary-button">Assign to all students</button></div></form></Motion.div>}
       </AnimatePresence>
 
-      <div className="max-w-7xl mx-auto p-6">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">
-            Teacher Dashboard
-          </h1>
-          <p className="text-gray-600">
-            Manage student tasks and track progress
-          </p>
+      <div className="page-container">
+        <header className="page-heading"><div><span className="eyebrow">Faculty workspace</span><h1>Task approvals</h1><p>Manage assignments and review student submissions.</p></div><button className="primary-button" onClick={() => setShowCreate(true)}><Plus size={18} /> Create task</button></header>
+        <section className="stats-grid">
+          <div className="stat-card"><div className="stat-card-head"><small>Total students</small><span className="stat-icon"><Users size={19} /></span></div><strong>{students.length}</strong><span className="trend">In your student directory</span></div>
+          <div className="stat-card"><div className="stat-card-head"><small>Pending review</small><span className="stat-icon" style={{ background: "#fff1d9", color: "#b87924" }}><Clock size={19} /></span></div><strong>{pendingRequests.length}</strong><span className="trend">Requests awaiting action</span></div>
+          <div className="stat-card"><div className="stat-card-head"><small>Selected student</small><span className="stat-icon"><UserCheck size={19} /></span></div><strong>{selectedStudent ? "Open" : "-"}</strong><span className="trend">Student task detail</span></div>
+        </section>
+
+        <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+          <button className={activeTab === "students" ? "primary-button" : "secondary-button"} onClick={() => setActiveTab("students")}>Students</button>
+          <button className={activeTab === "pending" ? "primary-button" : "secondary-button"} onClick={() => setActiveTab("pending")}>Pending ({pendingRequests.length})</button>
         </div>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <div className="glass-card p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Total Students</p>
-                <p className="text-3xl font-bold text-blue-600">{students.length}</p>
+        {activeTab === "students" ? (
+          <section className="panel">
+            <div className="panel-header"><h2>Student directory</h2><div className="search-wrap" style={{ width: 280 }}><Search size={17} /><input className="field" placeholder="Search name or batch" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} /></div></div>
+            <div className="panel-body" style={{ display: "grid", gridTemplateColumns: "minmax(260px,.38fr) 1fr", gap: 16 }}>
+              <div className="task-list">
+                {filtered.map((student) => <button key={student._id} onClick={() => selectStudent(student._id)} className="task-row" style={{ width: "100%", textAlign: "left", borderColor: selectedStudent === student._id ? "#91ad9f" : "#e7ece9" }}><div className="task-status-icon"><Users size={18} /></div><div><h3>{student.name}</h3><p>{student.batch || "No batch"} · {student.email}</p></div></button>)}
               </div>
-              <div className="p-3 bg-blue-100 rounded-full">
-                <Users size={24} className="text-blue-600" />
-              </div>
+              <div className="panel" style={{ boxShadow: "none" }}><div className="panel-header"><h2>Task details</h2></div><div className="panel-body">{selectedStudent ? studentTasks.length ? <div className="task-list">{studentTasks.map((task) => <div key={task._id} className="task-row"><div className={`task-status-icon ${task.completedByTeacher ? "done" : task.requestSent ? "waiting" : ""}`}>{task.completedByTeacher ? <CheckCircle size={18} /> : <Clock size={18} />}</div><div><h3>{task.taskId?.title}</h3><p>{task.completedByTeacher ? "Approved" : task.requestSent ? "Waiting for approval" : "Not submitted"}</p></div><div className="task-actions">{task.proofImage && <button className="proof-link" onClick={() => setViewingImage(task.proofImage)}><img src={task.proofImage} alt="Proof" /></button>}{task.requestSent && !task.completedByTeacher && <button className="primary-button" onClick={() => approve(task._id)}><CheckCircle size={16} /> Approve</button>}</div></div>)}</div> : <p style={{ color: "var(--muted)" }}>No tasks assigned.</p> : <p style={{ color: "var(--muted)" }}>Select a student to view tasks.</p>}</div></div>
             </div>
-          </div>
-
-          <div className="glass-card p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Pending Reviews</p>
-                <p className="text-3xl font-bold text-orange-600">{allPendingRequests.length}</p>
-              </div>
-              <div className="p-3 bg-orange-100 rounded-full">
-                <Clock size={24} className="text-orange-600" />
-              </div>
-            </div>
-          </div>
-
-          <div className="glass-card p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Approved Today</p>
-                <p className="text-3xl font-bold text-green-600">12</p>
-              </div>
-              <div className="p-3 bg-green-100 rounded-full">
-                <CheckCircle size={24} className="text-green-600" />
-              </div>
-            </div>
-          </div>
-
-          <div className="glass-card p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Active Tasks</p>
-                <p className="text-3xl font-bold text-purple-600">8</p>
-              </div>
-              <div className="p-3 bg-purple-100 rounded-full">
-                <FileText size={24} className="text-purple-600" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="flex space-x-1 mb-8 bg-gray-100 p-1 rounded-lg w-fit">
-          <button
-            onClick={() => setActiveTab("students")}
-            className={`px-6 py-2 rounded-md font-medium transition-all ${
-              activeTab === "students"
-                ? "bg-white text-blue-600 shadow-sm"
-                : "text-gray-600 hover:text-gray-900"
-            }`}
-          >
-            Students
-          </button>
-          <button
-            onClick={() => setActiveTab("pending")}
-            className={`px-6 py-2 rounded-md font-medium transition-all flex items-center gap-2 ${
-              activeTab === "pending"
-                ? "bg-white text-blue-600 shadow-sm"
-                : "text-gray-600 hover:text-gray-900"
-            }`}
-          >
-            Pending Reviews
-            {allPendingRequests.length > 0 && (
-              <span className="bg-orange-500 text-white text-xs px-2 py-0.5 rounded-full">
-                {allPendingRequests.length}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => setActiveTab("create")}
-            className={`px-6 py-2 rounded-md font-medium transition-all ${
-              activeTab === "create"
-                ? "bg-white text-blue-600 shadow-sm"
-                : "text-gray-600 hover:text-gray-900"
-            }`}
-          >
-            Create Task
-          </button>
-        </div>
-
-        {/* Students View */}
-        {activeTab === "students" && (
-          <div className="space-y-6">
-            {/* Search Bar */}
-            <div className="glass-card p-4">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                <input
-                  type="text"
-                  placeholder="Search students by name, batch, or email..."
-                  className="glass-input w-full pl-10 pr-4 py-3 text-gray-900"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {/* Students Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredStudents.map((student, index) => {
-                const stats = getStudentStats(student._id);
-                const progressPercentage = stats.total > 0 ? (stats.completed / stats.total) * 100 : 0;
-                
-                return (
-                  <motion.div
-                    key={student._id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.1 }}
-                    className="glass-card p-6 hover:shadow-medium transition-all duration-200 cursor-pointer"
-                    onClick={() => selectStudent(student._id)}
-                  >
-                    {/* Student Header */}
-                    <div className="flex items-center gap-4 mb-4">
-                      <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
-                        <span className="text-blue-600 font-bold text-lg">
-                          {student.name.charAt(0).toUpperCase()}
-                        </span>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-semibold text-gray-900 truncate">
-                          {student.name}
-                        </h3>
-                        <p className="text-sm text-gray-500 truncate">
-                          {student.email}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Student Info */}
-                    <div className="space-y-3 mb-4">
-                      <div className="flex items-center gap-2 text-sm">
-                        <GraduationCap size={16} className="text-gray-400" />
-                        <span className="text-gray-600">
-                          Batch: {student.batch || "Not specified"}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Progress */}
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-gray-600">Progress</span>
-                        <span className="font-medium text-gray-900">
-                          {stats.completed}/{stats.total} tasks
-                        </span>
-                      </div>
-                      <div className="w-full bg-gray-200 rounded-full h-2">
-                        <div
-                          className="bg-blue-600 h-2 rounded-full transition-all duration-500"
-                          style={{ width: `${progressPercentage}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Quick Stats */}
-                    <div className="flex justify-between mt-4 pt-4 border-t border-gray-100">
-                      <div className="text-center">
-                        <div className="text-lg font-bold text-green-600">{stats.completed}</div>
-                        <div className="text-xs text-gray-500">Completed</div>
-                      </div>
-                      <div className="text-center">
-                        <div className="text-lg font-bold text-orange-600">{stats.pending}</div>
-                        <div className="text-xs text-gray-500">Pending</div>
-                      </div>
-                      <div className="text-center">
-                        <div className="text-lg font-bold text-blue-600">{Math.round(progressPercentage)}%</div>
-                        <div className="text-xs text-gray-500">Progress</div>
-                      </div>
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-
-            {filteredStudents.length === 0 && (
-              <div className="text-center py-12">
-                <Users size={48} className="mx-auto text-gray-300 mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">No students found</h3>
-                <p className="text-gray-500">Try adjusting your search criteria</p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Pending Reviews View */}
-        {activeTab === "pending" && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-gray-900">Pending Reviews</h2>
-              <div className="flex gap-2">
-                <button className="btn-secondary px-4 py-2 flex items-center gap-2">
-                  <Filter size={16} />
-                  Filter
-                </button>
-              </div>
-            </div>
-
-            {allPendingRequests.length === 0 ? (
-              <div className="glass-card p-12 text-center">
-                <CheckCircle size={64} className="mx-auto text-green-500 mb-4" />
-                <h3 className="text-xl font-bold text-gray-900 mb-2">All caught up!</h3>
-                <p className="text-gray-600">No pending requests to review right now.</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {allPendingRequests.map((req) => (
-                  <motion.div
-                    key={req._id}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="glass-card p-6"
-                  >
-                    <div className="flex flex-col md:flex-row gap-6 items-start md:items-center justify-between">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-2">
-                          <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                            <span className="text-blue-600 font-bold">
-                              {req.studentName.charAt(0)}
-                            </span>
-                          </div>
-                          <div>
-                            <h4 className="font-bold text-gray-900">{req.studentName}</h4>
-                            <p className="text-sm text-gray-500">{req.studentEmail}</p>
-                          </div>
-                          {req.studentBatch && (
-                            <span className="badge badge-info">{req.studentBatch}</span>
-                          )}
-                        </div>
-                        <div className="ml-13">
-                          <div className="flex items-center justify-between mb-1">
-                            <h5 className="font-medium text-gray-900">{req.taskId?.title}</h5>
-                            {req.taskId?.createdBy && (
-                              <span className="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-full font-medium">
-                                {req.taskId.createdBy.role === 'teacher' ? 'Teacher' : 'Advisor'}: {req.taskId.createdBy.name}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-sm text-gray-600">{req.taskId?.description}</p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        {req.taskId?.proofRequired && req.proofImage ? (
-                          <button
-                            onClick={() => setViewingImage(req.proofImage)}
-                            className="btn-secondary px-4 py-2 flex items-center gap-2"
-                          >
-                            <ImageIcon size={16} />
-                            View Proof
-                          </button>
-                        ) : req.taskId?.proofRequired ? (
-                          <span className="badge badge-danger">No Proof</span>
-                        ) : null}
-
-                        <button
-                          onClick={() => handleApprove(req._id, true)}
-                          className="btn-success px-6 py-2 flex items-center gap-2"
-                        >
-                          <CheckCircle size={16} />
-                          Approve
-                        </button>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Create Task View */}
-        {activeTab === "create" && (
-          <div className="max-w-2xl mx-auto">
-            <div className="glass-card p-8">
-              <div className="mb-8">
-                <h2 className="text-2xl font-bold text-gray-900 mb-2">Create New Task</h2>
-                <p className="text-gray-600">This task will be assigned to all students</p>
-              </div>
-
-              <form onSubmit={handleCreateTask} className="space-y-6">
-                <div>
-                  <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-2">
-                    Task Title
-                  </label>
-                  <input
-                    id="title"
-                    type="text"
-                    required
-                    className="glass-input w-full px-4 py-3 text-gray-900"
-                    placeholder="e.g., Submit Library Clearance"
-                    value={newTaskTitle}
-                    onChange={(e) => setNewTaskTitle(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-2">
-                    Description
-                  </label>
-                  <textarea
-                    id="description"
-                    required
-                    rows={4}
-                    className="glass-input w-full px-4 py-3 text-gray-900"
-                    placeholder="Provide detailed instructions for the task..."
-                    value={newTaskDesc}
-                    onChange={(e) => setNewTaskDesc(e.target.value)}
-                  />
-                </div>
-
-                <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-lg border border-gray-200">
-                  <input
-                    type="checkbox"
-                    id="proof"
-                    className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500"
-                    checked={newTaskProof}
-                    onChange={(e) => setNewTaskProof(e.target.checked)}
-                  />
-                  <label htmlFor="proof" className="text-sm font-medium text-gray-700 cursor-pointer">
-                    Require students to upload proof (screenshot/document)
-                  </label>
-                </div>
-
-                <button
-                  type="submit"
-                  className="btn-primary w-full py-3 text-base flex items-center justify-center gap-2"
-                >
-                  <Plus size={20} />
-                  Create Task
-                </button>
-              </form>
-            </div>
-          </div>
+          </section>
+        ) : (
+          <section className="panel"><div className="panel-header"><h2>Pending submissions</h2><span className="badge badge-warning">{pendingRequests.length} pending</span></div><div className="panel-body"><div className="task-list">{pendingRequests.length ? pendingRequests.map((task) => <div key={task._id} className="task-row"><div className="task-status-icon waiting"><Clock size={18} /></div><div><h3>{task.taskId?.title}</h3><p>{task.studentName} · {task.studentBatch || "No batch"}</p></div><div className="task-actions">{task.proofImage && <button className="proof-link" onClick={() => setViewingImage(task.proofImage)}><ImageIcon size={17} /></button>}<button className="primary-button" onClick={() => approve(task._id, true)}><CheckCircle size={16} /> Approve</button></div></div>) : <p style={{ color: "var(--muted)" }}>No submissions are waiting.</p>}</div></div></section>
         )}
       </div>
     </DashboardLayout>

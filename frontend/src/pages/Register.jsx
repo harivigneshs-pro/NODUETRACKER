@@ -7,22 +7,21 @@ import { AlertCircle, Briefcase, Eye, EyeOff, GraduationCap, Shield, Users } fro
 const Register = () => {
   const { register } = useContext(AuthContext);
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-    role: "student",
-    batch: "",
-  });
+  const [formData, setFormData] = useState({ name: "", email: "", password: "", role: "student", batch: "" });
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const roleOptions = [
+    { value: "student", label: "Student", icon: GraduationCap },
+    { value: "teacher", label: "Teacher", icon: Users },
+    { value: "advisor", label: "Advisor", icon: Shield },
+    { value: "admin", label: "Admin", icon: Briefcase }
+  ];
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setLoading(true);
     setError(null);
-
     try {
       const user = await register(formData.name, formData.email, formData.password, formData.role, formData.batch);
       if (user.role === "teacher") navigate("/teacher/dashboard");
@@ -35,132 +34,37 @@ const Register = () => {
       setLoading(false);
     }
   };
-
-  const roleOptions = [
-    { value: "student", label: "Student", icon: GraduationCap },
-    { value: "teacher", label: "Teacher", icon: Users },
-    { value: "advisor", label: "Advisor", icon: Shield },
-    { value: "admin", label: "Admin", icon: Briefcase }
-  ];
-
   return (
-    <div className="auth-theme-page">
-      <Motion.div
-        initial={{ opacity: 0, y: 18 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35 }}
-        className="auth-theme-shell"
-      >
-        <div className="auth-theme-art">
-          <div className="auth-brand">NDT</div>
-          <div className="auth-art-copy">
-            <h2>Capturing progress,<br />creating clearance</h2>
-            <div className="auth-art-dots">
-              <span />
-              <span />
-              <span />
-            </div>
-          </div>
+    <div className="auth-page">
+      <section className="auth-visual">
+        <div className="auth-visual-content">
+          <span className="eyebrow" style={{ color: "#bce0cf" }}>One account. Every role.</span>
+          <h1>Build a clearer<br />path to clearance.</h1>
+          <p>Join your institution workspace and manage tasks, approvals, or institutional oversight.</p>
         </div>
-
-        <div className="auth-theme-form">
-          <h1>Create an account</h1>
-          <p className="mt-5 text-sm">
-            Already have an account?{" "}
-            <button onClick={() => navigate("/login")} className="auth-theme-link">
-              Log in
-            </button>
-          </p>
-
-          {error && (
-            <Motion.div
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="auth-theme-error mt-8 flex items-start gap-3"
-            >
-              <AlertCircle size={18} className="mt-0.5 shrink-0" />
-              <span className="text-sm font-semibold">{error}</span>
-            </Motion.div>
-          )}
-
-          <form onSubmit={handleSubmit} className="mt-10 space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <input
-                type="text"
-                required
-                className="auth-theme-field sm:col-span-2"
-                placeholder="Full name"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              />
-
-              <input
-                type="email"
-                required
-                className="auth-theme-field sm:col-span-2"
-                placeholder="Email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              />
-
-              <div className="auth-theme-password sm:col-span-2">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  required
-                  className="auth-theme-field"
-                  placeholder="Enter your password"
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="auth-theme-eye"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
+      </section>
+      <main className="auth-panel">
+        <Motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="auth-card">
+          <div className="auth-card-logo"><GraduationCap size={24} /></div>
+          <h2>Create account</h2>
+          <p className="auth-subtitle">Set up your NoDue workspace profile.</p>
+          {error && <div className="auth-error" style={{ marginBottom: 14 }}><AlertCircle size={16} style={{ verticalAlign: "middle", marginRight: 7 }} />{error}</div>}
+          <form onSubmit={handleSubmit} className="auth-form">
+            <label className="auth-label">Full name<input type="text" required className="field" placeholder="Your name" value={formData.name} onChange={(event) => setFormData({ ...formData, name: event.target.value })} /></label>
+            <label className="auth-label">Email address<input type="email" required className="field" placeholder="name@college.edu" value={formData.email} onChange={(event) => setFormData({ ...formData, email: event.target.value })} /></label>
+            <label className="auth-label">Password<span className="password-wrap"><input type={showPassword ? "text" : "password"} required className="field" placeholder="Create a password" value={formData.password} onChange={(event) => setFormData({ ...formData, password: event.target.value })} /><button type="button" onClick={() => setShowPassword(!showPassword)} className="password-toggle">{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></span></label>
+            <div className="role-grid">
               {roleOptions.map((option) => {
                 const Icon = option.icon;
-                const active = formData.role === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setFormData({ ...formData, role: option.value })}
-                    className={`auth-theme-role ${active ? "active" : ""}`}
-                  >
-                    <Icon size={17} />
-                    {option.label}
-                  </button>
-                );
+                return <button key={option.value} type="button" onClick={() => setFormData({ ...formData, role: option.value })} className={`role-option ${formData.role === option.value ? "role-option-active" : ""}`}><Icon size={16} />{option.label}</button>;
               })}
             </div>
-
-            {formData.role === "student" && (
-              <Motion.input
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 42 }}
-                transition={{ duration: 0.2 }}
-                type="text"
-                required
-                className="auth-theme-field"
-                placeholder="Batch (e.g., 2024-A)"
-                value={formData.batch}
-                onChange={(e) => setFormData({ ...formData, batch: e.target.value })}
-              />
-            )}
-
-            <button type="submit" disabled={loading} className="auth-theme-submit !mt-8">
-              {loading ? "Creating account..." : "Create account"}
-            </button>
+            {formData.role === "student" && <label className="auth-label">Batch<input type="text" required className="field" placeholder="e.g., 2024-A" value={formData.batch} onChange={(event) => setFormData({ ...formData, batch: event.target.value })} /></label>}
+            <button type="submit" disabled={loading} className="primary-button" style={{ width: "100%", marginTop: 4 }}>{loading ? "Creating account..." : "Create account"}</button>
           </form>
-        </div>
-      </Motion.div>
+          <p className="auth-footer">Already registered? <button onClick={() => navigate("/login")}>Sign in</button></p>
+        </Motion.div>
+      </main>
     </div>
   );
 };
